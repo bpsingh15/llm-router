@@ -1,0 +1,16 @@
+[
+  {
+    "timestamp": "2026-02-07T23:22:19.968427",
+    "query": "What is the capital of France?",
+    "model": "gpt-4o-mini",
+    "cost": 5e-06,
+    "tokens": 14
+  },
+  {
+    "timestamp": "2026-02-07T23:22:44.727999",
+    "query": "Explain quantum computing and its implications for cryptography",
+    "model": "gpt-4o",
+    "cost": 0.005165,
+    "tokens": 524
+  }
+]

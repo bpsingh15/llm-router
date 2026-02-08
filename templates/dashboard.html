@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LLM Router Dashboard</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        color: white;
+        text-align: center;
+        margin-bottom: 30px;
+        font-size: 2.5em;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+
+      .stat-card {
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        transition: transform 0.3s;
+      }
+
+      .stat-card:hover {
+        transform: translateY(-5px);
+      }
+
+      .stat-label {
+        color: #666;
+        font-size: 0.9em;
+        margin-bottom: 10px;
+      }
+
+      .stat-value {
+        font-size: 2em;
+        font-weight: bold;
+        color: #667eea;
+      }
+
+      .query-section {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        margin-bottom: 30px;
+      }
+
+      .query-input {
+        width: 100%;
+        padding: 15px;
+        border: 2px solid #667eea;
+        border-radius: 10px;
+        font-size: 1em;
+        margin-bottom: 15px;
+      }
+
+      .query-button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 15px 30px;
+        border-radius: 10px;
+        font-size: 1em;
+        cursor: pointer;
+        transition: transform 0.3s;
+      }
+
+      .query-button:hover {
+        transform: scale(1.05);
+      }
+
+      .response-box {
+        margin-top: 20px;
+        padding: 20px;
+        background: #f5f5f5;
+        border-radius: 10px;
+        display: none;
+      }
+
+      .response-box.active {
+        display: block;
+      }
+
+      .model-badge {
+        display: inline-block;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 0.9em;
+        font-weight: bold;
+        margin-bottom: 10px;
+      }
+
+      .gpt4o {
+        background: #ff6b6b;
+        color: white;
+      }
+
+      .gpt4mini {
+        background: #51cf66;
+        color: white;
+      }
+
+      .recent-queries {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      }
+
+      .query-item {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+      }
+
+      .query-item:last-child {
+        border-bottom: none;
+      }
+
+      .loading {
+        display: none;
+        text-align: center;
+        margin-top: 10px;
+      }
+
+      .loading.active {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🚦 LLM Router Dashboard</h1>
+
+      <!-- Statistics -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Queries</div>
+          <div class="stat-value">{{ stats.total_queries }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Cost</div>
+          <div class="stat-value">${{ "%.4f"|format(stats.total_cost) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">GPT-4o Queries</div>
+          <div class="stat-value">{{ stats.gpt4o_count }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">GPT-4o-mini Queries</div>
+          <div class="stat-value">{{ stats.gpt4mini_count }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">💰 Estimated Savings</div>
+          <div class="stat-value" style="color: #51cf66">
+            ${{ "%.4f"|format(stats.estimated_savings) }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Query Section -->
+      <div class="query-section">
+        <h2 style="margin-bottom: 20px">Ask a Question</h2>
+        <input
+          type="text"
+          id="queryInput"
+          class="query-input"
+          placeholder="Enter your question..."
+        />
+        <button class="query-button" onclick="submitQuery()">
+          Submit Query
+        </button>
+
+        <div class="loading" id="loading">
+          <p>Processing your query...</p>
+        </div>
+
+        <div class="response-box" id="responseBox">
+          <div id="modelBadge" class="model-badge"></div>
+          <p><strong>Query:</strong> <span id="queryText"></span></p>
+          <p>
+            <strong>Classification:</strong> <span id="classification"></span>
+          </p>
+          <p><strong>Cost:</strong> $<span id="cost"></span></p>
+          <p style="margin-top: 15px"><strong>Response:</strong></p>
+          <p id="response" style="white-space: pre-wrap"></p>
+        </div>
+      </div>
+
+      <!-- Recent Queries -->
+      <div class="recent-queries">
+        <h2 style="margin-bottom: 20px">Recent Queries</h2>
+        {% if stats.recent_queries %} {% for query in stats.recent_queries[::-1]
+        %}
+        <div class="query-item">
+          <span
+            class="model-badge {{ 'gpt4o' if query.model == 'gpt-4o' else 'gpt4mini' }}"
+          >
+            {{ query.model }}
+          </span>
+          <p><strong>{{ query.query[:100] }}...</strong></p>
+          <p style="color: #666; font-size: 0.9em">
+            Cost: ${{ "%.4f"|format(query.cost) }} | {{ query.timestamp }}
+          </p>
+        </div>
+        {% endfor %} {% else %}
+        <p style="color: #666">No queries yet. Try asking something above!</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <script>
+      async function submitQuery() {
+        const input = document.getElementById("queryInput");
+        const query = input.value.trim();
+
+        if (!query) {
+          alert("Please enter a question!");
+          return;
+        }
+
+        // Show loading
+        document.getElementById("loading").classList.add("active");
+        document.getElementById("responseBox").classList.remove("active");
+
+        try {
+          const response = await fetch("/query", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ question: query }),
+          });
+
+          const data = await response.json();
+
+          // Update response box
+          document.getElementById("queryText").textContent = data.query;
+          document.getElementById("classification").textContent =
+            data.classification;
+          document.getElementById("cost").textContent = data.cost.toFixed(6);
+          document.getElementById("response").textContent = data.response;
+
+          const badge = document.getElementById("modelBadge");
+          badge.textContent = data.model;
+          badge.className =
+            "model-badge " + (data.model === "gpt-4o" ? "gpt4o" : "gpt4mini");
+
+          // Show response
+          document.getElementById("loading").classList.remove("active");
+          document.getElementById("responseBox").classList.add("active");
+
+          // Clear input
+          input.value = "";
+
+          // Reload page after 3 seconds to update stats
+          setTimeout(() => location.reload(), 3000);
+        } catch (error) {
+          alert("Error: " + error.message);
+          document.getElementById("loading").classList.remove("active");
+        }
+      }
+
+      // Allow Enter key to submit
+      document
+        .getElementById("queryInput")
+        .addEventListener("keypress", (e) => {
+          if (e.key === "Enter") {
+            submitQuery();
+          }
+        });
+    </script>
+  </body>
+</html>
